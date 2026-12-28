@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meraki Autism Center — Sign-In System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f5efe6;
+      color: #3d2c1e;
+    }
+    .pin-btn {
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+    .pin-btn:active {
+      transform: scale(0.95);
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-[#5c4033] text-[#fdf8f3] shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-[#c9a87c] text-[#3d2c1e] flex items-center justify-center font-bold text-lg shadow-inner">
+          M
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold leading-tight">Meraki Autism Center</h1>
+          <p class="text-xs text-[#e6d5c3]">Family Kiosk &amp; Staff Arrival Dashboard</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="syncStatusBadge" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[#704f3f] text-[#e6d5c3] hidden sm:inline-flex items-center gap-1.5">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="syncText">Local Mode</span>
+        </span>
+        <button id="chimeToggleBtn" onclick="toggleChime()" class="px-3 py-2 rounded-lg text-xs font-medium bg-[#704f3f] hover:bg-[#825e4b] transition flex items-center gap-1.5" title="Toggle Arrival Chime">
+          <span id="chimeIcon">🔔</span>
+          <span class="hidden sm:inline" id="chimeLabel">Chime On</span>
+        </button>
+        <button id="viewSwitchBtn" onclick="openStaffGate()" class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#c9a87c] text-[#3d2c1e] hover:bg-[#d8bc96] transition shadow-sm">
+          Tech Dashboard
+        </button>
+        <button id="lockKioskBtn" onclick="lockToKiosk()" class="hidden px-4 py-2 rounded-lg text-sm font-semibold bg-[#a67b5b] text-white hover:bg-[#b58a6a] transition shadow-sm">
+          Back to Kiosk
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-[#3d2c1e] text-[#fdf8f3] px-4 py-3 rounded-xl shadow-xl border border-[#c9a87c] text-sm font-medium fade-in"></div>
+
+    <!-- FAMILY KIOSK VIEW -->
+    <section id="kioskView" class="fade-in flex flex-col items-center justify-center py-4 sm:py-8">
+      <div class="w-full max-w-md bg-[#fdf8f3] rounded-3xl shadow-xl border border-[#e0d2c0] p-6 sm:p-8 text-center">
+        <h2 class="text-2xl font-bold text-[#3d2c1e] mb-1">Welcome!</h2>
+        <p class="text-sm text-[#7a5c47] mb-6">Enter your 4-digit Family PIN to sign in or out.</p>
+
+        <!-- PIN Dots -->
+        <div class="flex justify-center gap-4 mb-6">
+          <div id="dot0" class="w-4 h-4 rounded-full border-2 border-[#a67b5b] bg-transparent transition"></div>
+          <div id="dot1" class="w-4 h-4 rounded-full border-2 border-[#a67b5b] bg-transparent transition"></div>
+          <div id="dot2" class="w-4 h-4 rounded-full border-2 border-[#a67b5b] bg-transparent transition"></div>
+          <div id="dot3" class="w-4 h-4 rounded-full border-2 border-[#a67b5b] bg-transparent transition"></div>
+        </div>
+
+        <p id="kioskError" class="text-xs font-medium text-red-700 min-h-[1rem] mb-4"></p>
+
+        <!-- Keypad -->
+        <div class="grid grid-cols-3 gap-3 max-w-[260px] mx-auto">
+          <button onclick="pressKey('1')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">1</button>
+          <button onclick="pressKey('2')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">2</button>
+          <button onclick="pressKey('3')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">3</button>
+          <button onclick="pressKey('4')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">4</button>
+          <button onclick="pressKey('5')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">5</button>
+          <button onclick="pressKey('6')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">6</button>
+          <button onclick="pressKey('7')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">7</button>
+          <button onclick="pressKey('8')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">8</button>
+          <button onclick="pressKey('9')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">9</button>
+          <button onclick="clearPin()" class="pin-btn h-16 rounded-2xl bg-[#e6d5c3] hover:bg-[#d8c3ac] text-sm font-semibold text-[#5c4033] shadow-sm">Clear</button>
+          <button onclick="pressKey('0')" class="pin-btn h-16 rounded-2xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-2xl font-semibold text-[#3d2c1e] shadow-sm">0</button>
+          <button onclick="backspacePin()" class="pin-btn h-16 rounded-2xl bg-[#e6d5c3] hover:bg-[#d8c3ac] text-lg font-semibold text-[#5c4033] shadow-sm">⌫</button>
+        </div>
+
+        <p class="text-[11px] text-[#8d705c] mt-6">
+          Demo PINs: <span class="font-semibold">1122</span>, <span class="font-semibold">3344</span>, <span class="font-semibold">5566</span>, <span class="font-semibold">7788</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- TECH / ADMIN DASHBOARD VIEW -->
+    <section id="dashboardView" class="hidden fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="dashboardTitle" class="text-2xl font-bold text-[#3d2c1e]">Tech Arrival Dashboard</h2>
+            <span id="roleBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#e6d5c3] text-[#5c4033]">Tech</span>
+          </div>
+          <p class="text-xs text-[#7a5c47] mt-0.5" id="staffWelcome"></p>
+        </div>
+
+        <!-- Admin Controls -->
+        <div id="adminToolbar" class="hidden flex flex-wrap items-center gap-2">
+          <button onclick="openAddClientModal()" class="px-3.5 py-2 rounded-xl bg-[#5c4033] hover:bg-[#4a3328] text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            + Add Client
+          </button>
+          <button onclick="openStaffModal()" class="px-3.5 py-2 rounded-xl bg-[#8b6b52] hover:bg-[#765943] text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            Manage Staff
+          </button>
+          <button onclick="openLogModal()" class="px-3.5 py-2 rounded-xl bg-[#c9a87c] hover:bg-[#b89568] text-[#3d2c1e] text-xs sm:text-sm font-semibold shadow-sm transition">
+            Attendance Log
+          </button>
+          <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e] text-xs sm:text-sm font-semibold border border-[#d6c5b1] transition">
+            Export CSV
+          </button>
+          <button onclick="resetDay()" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 text-xs sm:text-sm font-semibold border border-red-200 transition">
+            Reset Day
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div class="bg-[#fdf8f3] p-4 rounded-2xl border border-[#e0d2c0] shadow-sm">
+          <p class="text-xs text-[#7a5c47] font-medium">Total Clients</p>
+          <p id="statTotal" class="text-2xl font-bold text-[#3d2c1e] mt-1">0</p>
+        </div>
+        <div class="bg-[#fdf8f3] p-4 rounded-2xl border border-[#e0d2c0] shadow-sm">
+          <p class="text-xs text-[#7a5c47] font-medium">Checked In</p>
+          <p id="statIn" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+        </div>
+        <div class="bg-[#fdf8f3] p-4 rounded-2xl border border-[#e0d2c0] shadow-sm">
+          <p class="text-xs text-[#7a5c47] font-medium">Pending / Waiting</p>
+          <p id="statWaiting" class="text-2xl font-bold text-amber-700 mt-1">0</p>
+        </div>
+        <div class="bg-[#fdf8f3] p-4 rounded-2xl border border-[#e0d2c0] shadow-sm">
+          <p class="text-xs text-[#7a5c47] font-medium">Late Alerts</p>
+          <p id="statLate" class="text-2xl font-bold text-red-700 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Client Table -->
+      <div class="bg-[#fdf8f3] rounded-2xl border border-[#e0d2c0] shadow-md overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-[#efe5d8] text-[#5c4033] text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3">Client</th>
+                <th class="px-4 py-3">Session</th>
+                <th class="px-4 py-3">Tech</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3">Time</th>
+                <th class="px-4 py-3">Guardian</th>
+                <th class="px-4 py-3">Guardian Note</th>
+                <th class="px-4 py-3 admin-only hidden">PIN</th>
+                <th class="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="clientTableBody" class="divide-y divide-[#e8dccd]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Staff PIN Gate Modal -->
+  <div id="staffGateModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#fdf8f3] rounded-2xl shadow-2xl border border-[#e0d2c0] max-w-sm w-full p-6 fade-in">
+      <h3 class="text-lg font-bold text-[#3d2c1e] mb-1">Staff Access Required</h3>
+      <p class="text-xs text-[#7a5c47] mb-4">Enter your 4-digit Tech or Admin PIN to open the dashboard.</p>
+      <input id="staffPinInput" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl px-4 py-3 rounded-xl border border-[#d6c5b1] bg-white focus:outline-none focus:ring-2 focus:ring-[#a67b5b] mb-2" />
+      <p id="staffPinError" class="text-xs text-red-700 min-h-[1rem] mb-3"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('staffGateModal')" class="px-4 py-2 rounded-xl text-sm font-medium bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e]">Cancel</button>
+        <button onclick="verifyStaffPin()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-[#5c4033] hover:bg-[#4a3328] text-white">Unlock</button>
+      </div>
+      <p class="text-[11px] text-[#8d705c] mt-4 text-center">
+        Demo: Tech <span class="font-semibold">2026</span> &bull; Admin <span class="font-semibold">9901</span>, <span class="font-semibold">9902</span>, <span class="font-semibold">9903</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Sibling Picker Modal -->
+  <div id="siblingModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#fdf8f3] rounded-2xl shadow-2xl border border-[#e0d2c0] max-w-sm w-full p-6 fade-in">
+      <h3 class="text-lg font-bold text-[#3d2c1e] mb-1">Select a Child</h3>
+      <p class="text-xs text-[#7a5c47] mb-4">Multiple children share this Family PIN. Choose who you are signing in or out:</p>
+      <div id="siblingList" class="space-y-2 mb-4"></div>
+      <button onclick="closeModal('siblingModal')" class="w-full py-2.5 rounded-xl text-sm font-medium bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e]">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Obvious Low Materials Alert Modal -->
+  <div id="materialsAlertModal" class="fixed inset-0 bg-black/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-amber-50 rounded-3xl shadow-2xl border-4 border-amber-500 max-w-md w-full p-6 text-center fade-in">
+      <div class="text-5xl mb-3">⚠️</div>
+      <h3 class="text-2xl font-bold text-amber-900 mb-2">Supplies Needed!</h3>
+      <p id="materialsAlertClient" class="text-sm font-semibold text-amber-800 mb-3"></p>
+      <div class="bg-white rounded-2xl border border-amber-300 p-4 mb-5">
+        <p id="materialsAlertText" class="text-base font-medium text-[#3d2c1e]"></p>
+      </div>
+      <button onclick="acknowledgeMaterialsAlert()" class="w-full py-3.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base shadow-md transition">
+        Got It — Continue to Sign In / Out
+      </button>
+    </div>
+  </div>
+
+  <!-- Family Sign In/Out Modal -->
+  <div id="familyActionModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#fdf8f3] rounded-2xl shadow-2xl border border-[#e0d2c0] max-w-md w-full p-6 fade-in">
+      <h3 id="familyModalTitle" class="text-xl font-bold text-[#3d2c1e] mb-1">Confirm Sign In</h3>
+      <p id="familyModalSubtitle" class="text-sm text-[#7a5c47] mb-4"></p>
+
+      <label class="block text-xs font-semibold text-[#5c4033] mb-1">Approved Guardian</label>
+      <select id="guardianSelect" class="w-full px-3 py-2.5 rounded-xl border border-[#d6c5b1] bg-white text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-[#a67b5b]"></select>
+
+      <label class="block text-xs font-semibold text-[#5c4033] mb-1">Optional Note for Tech</label>
+      <textarea id="familyNoteInput" rows="2" placeholder="e.g., Slept great last night, extra snack in bag..." class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm mb-5 focus:outline-none focus:ring-2 focus:ring-[#a67b5b]"></textarea>
+
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('familyActionModal')" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e]">Cancel</button>
+        <button id="familyActionConfirmBtn" onclick="submitFamilyAction()" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#5c4033] hover:bg-[#4a3328] text-white shadow-sm">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Client Modal (Admin) -->
+  <div id="clientModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#fdf8f3] rounded-2xl shadow-2xl border border-[#e0d2c0] max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto fade-in">
+      <h3 id="clientModalTitle" class="text-xl font-bold text-[#3d2c1e] mb-4">Add Client</h3>
+      <input type="hidden" id="editClientId" />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#5c4033] mb-1">Client Full Name (shown as initials)</label>
+          <input id="clientNameInput" type="text" placeholder="e.g., Leo Carter" class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5c4033] mb-1">4-Digit Family PIN (shared for siblings)</label>
+          <input id="clientPinInput" type="text" inputmode="numeric" maxlength="4" placeholder="e.g., 1122" class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5c4033] mb-1">Assigned Tech</label>
+          <input id="clientTechInput" type="text" placeholder="e.g., Sam" class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5c4033] mb-1">Parent Phone Number</label>
+          <input id="clientPhoneInput" type="tel" placeholder="e.g., 555-234-5678" class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5c4033] mb-1">Session Start Time</label>
+          <input id="clientStartInput" type="time" class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5c4033] mb-1">Scheduled Pickup Time</label>
+          <input id="clientEndInput" type="time" class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="block text-xs font-semibold text-[#5c4033] mb-1">Approved Guardians (comma separated)</label>
+        <input id="clientGuardiansInput" type="text" placeholder="e.g., Sarah Carter (Mom), Mike Carter (Dad)" class="w-full px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+      </div>
+
+      <div class="mb-5">
+        <label class="block text-xs font-semibold text-amber-800 mb-1">Low Materials Alert for Parents (optional)</label>
+        <input id="clientMaterialsInput" type="text" placeholder="e.g., Running low on diapers & wipes" class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/50 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('clientModal')" class="px-4 py-2 rounded-xl text-sm font-medium bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e]">Cancel</button>
+        <button onclick="saveClient()" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#5c4033] hover:bg-[#4a3328] text-white">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Staff & Clinic Settings Modal (Admin) -->
+  <div id="staffModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#fdf8f3] rounded-2xl shadow-2xl border border-[#e0d2c0] max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-bold text-[#3d2c1e]">Manage Staff &amp; Settings</h3>
+        <button onclick="closeModal('staffModal')" class="text-[#7a5c47] hover:text-[#3d2c1e] text-lg font-bold px-2">✕</button>
+      </div>
+
+      <!-- Clinic Google Voice Number -->
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5">
+        <label class="block text-xs font-bold text-amber-900 mb-1">Clinic Google Voice Number</label>
+        <p class="text-[11px] text-amber-800 mb-2">Recorded in late-arrival/pickup logs when sending reminder texts.</p>
+        <div class="flex gap-2">
+          <input id="clinicPhoneInput" type="tel" placeholder="e.g., 734-555-0199" class="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <button onclick="saveClinicPhone()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">Save</button>
+        </div>
+      </div>
+
+      <!-- Add Staff Member -->
+      <div class="mb-4">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-[#7a5c47] mb-2">Add Staff Member</h4>
+        <div class="flex flex-wrap gap-2">
+          <input id="newStaffName" type="text" placeholder="Name" class="flex-1 min-w-[120px] px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+          <input id="newStaffPin" type="text" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" class="w-28 px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#a67b5b]" />
+          <select id="newStaffRole" class="px-3 py-2 rounded-xl border border-[#d6c5b1] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#a67b5b]">
+            <option value="tech">Tech</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button onclick="addStaffMember()" class="px-4 py-2 rounded-xl bg-[#5c4033] hover:bg-[#4a3328] text-white text-sm font-semibold">Add</button>
+        </div>
+      </div>
+
+      <!-- Staff List -->
+      <div id="staffList" class="space-y-2 mb-4"></div>
+      <div class="flex justify-end">
+        <button onclick="closeModal('staffModal')" class="px-4 py-2 rounded-xl text-sm font-medium bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e]">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attendance Log Modal (Admin) -->
+  <div id="logModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-[#fdf8f3] rounded-2xl shadow-2xl border border-[#e0d2c0] max-w-4xl w-full p-6 max-h-[90vh] flex flex-col fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h3 class="text-xl font-bold text-[#3d2c1e]">Attendance &amp; Late Report Log</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="exportLogCSV()" class="px-3.5 py-1.5 rounded-xl bg-[#c9a87c] hover:bg-[#b89568] text-[#3d2c1e] text-xs font-semibold">Export Log CSV</button>
+          <button onclick="closeModal('logModal')" class="px-3.5 py-1.5 rounded-xl bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e] text-xs font-semibold">Close</button>
+        </div>
+      </div>
+      <div class="overflow-auto rounded-xl border border-[#e0d2c0] bg-white flex-1">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-[#efe5d8] text-[#5c4033] uppercase tracking-wider sticky top-0">
+            <tr>
+              <th class="px-3 py-2.5">Date &amp; Time</th>
+              <th class="px-3 py-2.5">Client</th>
+              <th class="px-3 py-2.5">Event</th>
+              <th class="px-3 py-2.5">Guardian / By</th>
+              <th class="px-3 py-2.5">Details</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody" class="divide-y divide-[#e8dccd]"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Optional: Paste your own Firebase config object here if hosting externally (e.g., Netlify)
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDWw2x7iDbwd4CjH-3ChxGFXmqIBRhfCaE",
+      authDomain: "meraki-sign-in.firebaseapp.com",
+      projectId: "meraki-sign-in",
+      storageBucket: "meraki-sign-in.firebasestorage.app",
+      messagingSenderId: "2694417065",
+      appId: "1:2694417065:web:9cca02fa9ace0f878537b8",
+      measurementId: "G-HHKX0WXZPM"
+    };
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'meraki-sign-in';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudReady = false;
+
+    function updateSyncUI(connected, label) {
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (!dot || !text) return;
+      dot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+      text.textContent = label || (connected ? 'Cloud Synced' : 'Local Mode');
+    }
+
+    async function initCloudSync() {
+      try {
+        const rawConfig = typeof __firebase_config !== 'undefined'
+          ? JSON.parse(__firebase_config)
+          : MANUAL_FIREBASE_CONFIG;
+
+        if (!rawConfig || !rawConfig.apiKey) {
+          updateSyncUI(false, 'Local Mode');
+          return;
+        }
+
+        const app = initializeApp(rawConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        isCloudReady = true;
+        updateSyncUI(true, 'Cloud Synced');
+
+        const stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'meraki_state', 'current');
+        onSnapshot(stateDocRef, (snap) => {
+          if (snap.exists() && typeof window.applyCloudState === 'function') {
+            window.applyCloudState(snap.data());
+          } else if (typeof window.pushCloudState === 'function') {
+            window.pushCloudState();
+          }
+        }, (err) => {
+          console.error('Cloud state sync error:', err);
+          updateSyncUI(false, 'Sync Error');
+        });
+
+        const logsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'meraki_logs');
+        onSnapshot(logsColRef, (snap) => {
+          const items = [];
+          snap.forEach((d) => {
+            const data = d.data();
+            items.push({
+              id: d.id,
+              timestamp: data.timestamp || (data.createdAt && data.createdAt.toDate ? data.createdAt.toDate().toLocaleString() : new Date().toLocaleString()),
+              client: data.client || '—',
+              event: data.event || '—',
+              by: data.by || '—',
+              details: data.details || '',
+              sortMs: data.sortMs || (data.createdAt && data.createdAt.toMillis ? data.createdAt.toMillis() : 0)
+            });
+          });
+          items.sort((a, b) => b.sortMs - a.sortMs);
+          if (typeof window.applyCloudLogs === 'function') {
+            window.applyCloudLogs(items);
+          }
+        }, (err) => {
+          console.error('Cloud logs sync error:', err);
+        });
+      } catch (err) {
+        console.error('Cloud init failed:', err);
+        updateSyncUI(false, 'Local Mode');
+      }
+    }
+
+    window.cloudSaveState = async function(payload) {
+      if (!isCloudReady || !currentUser || !db) return;
+      try {
+        const stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'meraki_state', 'current');
+        await setDoc(stateDocRef, {
+          ...payload,
+          updatedAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error('Cloud save error:', err);
+      }
+    };
+
+    window.cloudAddLog = async function(entry) {
+      if (!isCloudReady || !currentUser || !db) return;
+      try {
+        const logsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'meraki_logs');
+        await addDoc(logsColRef, {
+          client: entry.client,
+          event: entry.event,
+          by: entry.by,
+          details: entry.details,
+          timestamp: entry.timestamp,
+          sortMs: Date.now(),
+          createdAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error('Cloud log write error:', err);
+      }
+    };
+
+    initCloudSync();
+  </script>
+
+  <script>
+    // --- Storage Keys ---
+    const STORAGE_CLIENTS = 'meraki_clients_v3';
+    const STORAGE_STAFF = 'meraki_staff_v3';
+    const STORAGE_LOGS = 'meraki_logs_v3';
+    const STORAGE_CHIME = 'meraki_chime_v3';
+    const STORAGE_CLINIC_PHONE = 'meraki_clinic_phone_v3';
+
+    // --- Safe Storage Helpers ---
+    function safeLoadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+        return parsed;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function toInitials(name) {
+      const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 0) return '??';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function formatTime(time24) {
+      if (!time24) return '—';
+      const [hStr, mStr] = time24.split(':');
+      let h = parseInt(hStr, 10);
+      if (isNaN(h)) return time24;
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${mStr} ${ampm}`;
+    }
+
+    function timeStringToMinutes(time24) {
+      if (!time24 || !time24.includes(':')) return null;
+      const [h, m] = time24.split(':').map(Number);
+      if (isNaN(h) || isNaN(m)) return null;
+      return h * 60 + m;
+    }
+
+    function currentMinutesOfDay() {
+      const now = new Date();
+      return now.getHours() * 60 + now.getMinutes();
+    }
+
+    // --- Default Data ---
+    const defaultClients = [
+      {
+        id: 'c1',
+        name: 'Leo Carter',
+        pin: '1122',
+        tech: 'Sam',
+        phone: '555-234-5678',
+        sessionTime: '08:30',
+        sessionEndTime: '12:00',
+        guardians: ['Sarah Carter (Mom)', 'Mike Carter (Dad)'],
+        materialsNote: '',
+        status: 'waiting',
+        checkInTime: null,
+        checkOutTime: null,
+        guardian: '',
+        note: '',
+        acknowledged: false,
+        lateArrivalLogged: false,
+        latePickupLogged: false
+      },
+      {
+        id: 'c2',
+        name: 'Maya Patel',
+        pin: '3344',
+        tech: 'Jordan',
+        phone: '555-345-6789',
+        sessionTime: '09:00',
+        sessionEndTime: '13:00',
+        guardians: ['Priya Patel (Mom)', 'Raj Patel (Dad)'],
+        materialsNote: 'Running low on extra snacks',
+        status: 'waiting',
+        checkInTime: null,
+        checkOutTime: null,
+        guardian: '',
+        note: '',
+        acknowledged: false,
+        lateArrivalLogged: false,
+        latePickupLogged: false
+      },
+      {
+        id: 'c3',
+        name: 'Noah Rivera',
+        pin: '5566',
+        tech: 'Taylor',
+        phone: '555-456-7890',
+        sessionTime: '10:00',
+        sessionEndTime: '14:30',
+        guardians: ['Elena Rivera (Mom)', 'Carlos Rivera (Dad)'],
+        materialsNote: '',
+        status: 'waiting',
+        checkInTime: null,
+        checkOutTime: null,
+        guardian: '',
+        note: '',
+        acknowledged: false,
+        lateArrivalLogged: false,
+        latePickupLogged: false
+      },
+      {
+        id: 'c4',
+        name: 'Ava Kim',
+        pin: '7788',
+        tech: 'Alex',
+        phone: '555-567-8901',
+        sessionTime: '08:00',
+        sessionEndTime: '11:30',
+        guardians: ['Grace Kim (Mom)', 'David Kim (Dad)'],
+        materialsNote: '',
+        status: 'waiting',
+        checkInTime: null,
+        checkOutTime: null,
+        guardian: '',
+        note: '',
+        acknowledged: false,
+        lateArrivalLogged: false,
+        latePickupLogged: false
+      }
+    ];
+
+    const defaultStaff = [
+      { id: 's1', name: 'Clinic Tech', pin: '2026', role: 'tech' },
+      { id: 's2', name: 'Admin 1', pin: '9901', role: 'admin' },
+      { id: 's3', name: 'Admin 2', pin: '9902', role: 'admin' },
+      { id: 's4', name: 'Admin 3', pin: '9903', role: 'admin' }
+    ];
+
+    // --- State ---
+    let clients = safeLoadJSON(STORAGE_CLIENTS, defaultClients);
+    let staff = safeLoadJSON(STORAGE_STAFF, defaultStaff);
+    let attendanceLog = safeLoadJSON(STORAGE_LOGS, []);
+    let chimeEnabled = safeLoadJSON(STORAGE_CHIME, true);
+    let clinicPhone = localStorage.getItem(STORAGE_CLINIC_PHONE) || '';
+
+    let enteredPin = '';
+    let currentRole = null; // 'tech' | 'admin' | null
+    let currentStaffName = '';
+    let activeClientId = null;
+    let pendingDeleteClientId = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_CLIENTS, JSON.stringify(clients));
+        localStorage.setItem(STORAGE_STAFF, JSON.stringify(staff));
+        localStorage.setItem(STORAGE_LOGS, JSON.stringify(attendanceLog));
+        localStorage.setItem(STORAGE_CHIME, JSON.stringify(chimeEnabled));
+        localStorage.setItem(STORAGE_CLINIC_PHONE, clinicPhone);
+      } catch (e) {
+        showToast('Storage full! Please export your Attendance Log CSV.');
+      }
+      if (typeof window.cloudSaveState === 'function') {
+        window.cloudSaveState({ clients, staff, clinicPhone });
+      }
+    }
+
+    // --- UI Helpers ---
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      if (id === 'familyActionModal' || id === 'siblingModal') {
+        activeClientId = null;
+      }
+    }
+
+    function updateDots() {
+      for (let i = 0; i < 4; i++) {
+        const dot = document.getElementById('dot' + i);
+        if (dot) {
+          dot.classList.toggle('bg-[#5c4033]', i < enteredPin.length);
+          dot.classList.toggle('bg-transparent', i >= enteredPin.length);
+        }
+      }
+    }
+
+    function updateChimeUI() {
+      const icon = document.getElementById('chimeIcon');
+      const label = document.getElementById('chimeLabel');
+      if (icon) icon.textContent = chimeEnabled ? '🔔' : '🔕';
+      if (label) label.textContent = chimeEnabled ? 'Chime On' : 'Chime Off';
+    }
+
+    function toggleChime() {
+      chimeEnabled = !chimeEnabled;
+      updateChimeUI();
+      saveState();
+      showToast(chimeEnabled ? 'Arrival chime enabled.' : 'Arrival chime muted.');
+    }
+
+    function playChime() {
+      if (!chimeEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.55);
+      } catch (e) {}
+    }
+
+    window.pushCloudState = function() {
+      if (typeof window.cloudSaveState === 'function') {
+        window.cloudSaveState({ clients, staff, clinicPhone });
+      }
+    };
+
+    window.applyCloudState = function(data) {
+      if (!data) return;
+      if (Array.isArray(data.clients)) clients = data.clients;
+      if (Array.isArray(data.staff)) staff = data.staff;
+      if (typeof data.clinicPhone === 'string') clinicPhone = data.clinicPhone;
+      try {
+        localStorage.setItem(STORAGE_CLIENTS, JSON.stringify(clients));
+        localStorage.setItem(STORAGE_STAFF, JSON.stringify(staff));
+        localStorage.setItem(STORAGE_CLINIC_PHONE, clinicPhone);
+      } catch (e) {}
+      if (currentRole) renderTechDashboard();
+    };
+
+    window.applyCloudLogs = function(items) {
+      if (!Array.isArray(items)) return;
+      attendanceLog = items.slice(0, 1000);
+      try {
+        localStorage.setItem(STORAGE_LOGS, JSON.stringify(attendanceLog));
+      } catch (e) {}
+      const logModal = document.getElementById('logModal');
+      if (logModal && !logModal.classList.contains('hidden')) {
+        openLogModal();
+      }
+    };
+
+    // --- Attendance Logging ---
+    function recordLogEntry(clientNameOrLabel, event, guardianOrBy, details) {
+      const entry = {
+        id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        timestamp: new Date().toLocaleString(),
+        client: clientNameOrLabel,
+        event,
+        by: guardianOrBy || '—',
+        details: details || ''
+      };
+      attendanceLog.unshift(entry);
+      if (attendanceLog.length > 1000) attendanceLog.pop();
+      saveState();
+      if (typeof window.cloudAddLog === 'function') {
+        window.cloudAddLog(entry);
+      }
+    }
+
+    function pressKey(num) {
+      if (enteredPin.length >= 4) return;
+      document.getElementById('kioskError').textContent = '';
+      enteredPin += num;
+      updateDots();
+      if (enteredPin.length === 4) {
+        setTimeout(handleFamilyPinSubmit, 150);
+      }
+    }
+
+    function backspacePin() {
+      enteredPin = enteredPin.slice(0, -1);
+      updateDots();
+    }
+
+    function clearPin() {
+      enteredPin = '';
+      updateDots();
+      document.getElementById('kioskError').textContent = '';
+    }
+
+    function handleFamilyPinSubmit() {
+      const matches = clients.filter(c => c.pin === enteredPin);
+      if (matches.length === 0) {
+        document.getElementById('kioskError').textContent = 'PIN not found. Please try again.';
+        enteredPin = '';
+        updateDots();
+        return;
+      }
+      enteredPin = '';
+      updateDots();
+
+      if (matches.length === 1) {
+        startClientSignFlow(matches[0].id);
+      } else {
+        const list = document.getElementById('siblingList');
+        list.innerHTML = matches.map(c => {
+          const initials = escapeHtml(toInitials(c.name));
+          const statusLabel = c.status === 'checked-in' ? 'Currently Checked In' : (c.status === 'checked-out' ? 'Signed Out Today' : 'Ready to Sign In');
+          return `
+            <button onclick="selectSibling('${escapeHtml(c.id)}')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-[#d6c5b1] bg-white hover:bg-[#efe5d8] transition text-left">
+              <div>
+                <p class="font-bold text-[#3d2c1e]">${initials}</p>
+                <p class="text-xs text-[#7a5c47]">${statusLabel}</p>
+              </div>
+              <span class="text-sm font-semibold text-[#5c4033]">Select →</span>
+            </button>
+          `;
+        }).join('');
+        openModal('siblingModal');
+      }
+    }
+
+    function selectSibling(clientId) {
+      closeModal('siblingModal');
+      startClientSignFlow(clientId);
+    }
+
+    function startClientSignFlow(clientId) {
+      const client = clients.find(c => c.id === clientId);
+      if (!client) return;
+      activeClientId = client.id;
+
+      if (client.materialsNote && client.materialsNote.trim() !== '') {
+        document.getElementById('materialsAlertClient').textContent = `Reminder for ${toInitials(client.name)}`;
+        document.getElementById('materialsAlertText').textContent = client.materialsNote.trim();
+        openModal('materialsAlertModal');
+      } else {
+        openFamilyActionModal(client);
+      }
+    }
+
+    function acknowledgeMaterialsAlert() {
+      const client = clients.find(c => c.id === activeClientId);
+      closeModal('materialsAlertModal');
+      if (client) openFamilyActionModal(client);
+    }
+
+    function openFamilyActionModal(client) {
+      const isSigningOut = client.status === 'checked-in';
+      document.getElementById('familyModalTitle').textContent = isSigningOut ? 'Confirm Sign Out' : 'Confirm Sign In';
+      document.getElementById('familyModalSubtitle').textContent = `Client: ${toInitials(client.name)} • Tech: ${client.tech || 'Unassigned'}`;
+      document.getElementById('familyActionConfirmBtn').textContent = isSigningOut ? 'Sign Out Now' : 'Sign In Now';
+
+      const select = document.getElementById('guardianSelect');
+      const guardians = Array.isArray(client.guardians) && client.guardians.length > 0 ? client.guardians : ['Authorized Guardian'];
+      select.innerHTML = guardians.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+      document.getElementById('familyNoteInput').value = '';
+
+      openModal('familyActionModal');
+    }
+
+    function submitFamilyAction() {
+      const client = clients.find(c => c.id === activeClientId);
+      if (!client) return;
+      const guardian = document.getElementById('guardianSelect').value;
+      const note = document.getElementById('familyNoteInput').value.trim();
+      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      if (client.status === 'checked-in') {
+        client.status = 'checked-out';
+        client.checkOutTime = nowTime;
+        client.guardian = guardian;
+        if (note) client.note = note;
+        recordLogEntry(toInitials(client.name), 'Sign Out (Kiosk)', guardian, note);
+        showToast(`${toInitials(client.name)} signed out. Have a great day!`);
+      } else {
+        client.status = 'checked-in';
+        client.checkInTime = nowTime;
+        client.checkOutTime = null;
+        client.guardian = guardian;
+        client.note = note;
+        client.acknowledged = false;
+        playChime();
+        recordLogEntry(toInitials(client.name), 'Sign In (Kiosk)', guardian, note);
+        showToast(`${toInitials(client.name)} signed in! Tech notified.`);
+      }
+
+      saveState();
+      closeModal('familyActionModal');
+      if (currentRole) renderTechDashboard();
+    }
+
+    // --- Staff Gate & View Switching ---
+    function openStaffGate() {
+      document.getElementById('staffPinInput').value = '';
+      document.getElementById('staffPinError').textContent = '';
+      openModal('staffGateModal');
+      setTimeout(() => document.getElementById('staffPinInput').focus(), 100);
+    }
+
+    function verifyStaffPin() {
+      const pin = document.getElementById('staffPinInput').value.trim();
+      const member = staff.find(s => s.pin === pin);
+      if (!member) {
+        document.getElementById('staffPinError').textContent = 'Invalid staff PIN.';
+        return;
+      }
+      currentRole = member.role;
+      currentStaffName = member.name;
+      closeModal('staffGateModal');
+      showDashboard();
+    }
+
+    function showDashboard() {
+      document.getElementById('kioskView').classList.add('hidden');
+      document.getElementById('dashboardView').classList.remove('hidden');
+      document.getElementById('viewSwitchBtn').classList.add('hidden');
+      document.getElementById('lockKioskBtn').classList.remove('hidden');
+
+      const isAdmin = currentRole === 'admin';
+      document.getElementById('dashboardTitle').textContent = isAdmin ? 'Admin Dashboard' : 'Tech Arrival Dashboard';
+      document.getElementById('roleBadge').textContent = isAdmin ? 'Admin' : 'Tech';
+      document.getElementById('staffWelcome').textContent = `Signed in as ${currentStaffName}`;
+      document.getElementById('adminToolbar').classList.toggle('hidden', !isAdmin);
+
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.classList.toggle('hidden', !isAdmin);
+      });
+
+      checkLateClients();
+      renderTechDashboard();
+    }
+
+    function lockToKiosk() {
+      currentRole = null;
+      currentStaffName = '';
+      document.getElementById('dashboardView').classList.add('hidden');
+      document.getElementById('kioskView').classList.remove('hidden');
+      document.getElementById('viewSwitchBtn').classList.remove('hidden');
+      document.getElementById('lockKioskBtn').classList.add('hidden');
+      clearPin();
+    }
+
+    // --- Late Checks & Google Voice ---
+    function checkLateClients() {
+      const nowMin = currentMinutesOfDay();
+      let changed = false;
+      const fromText = clinicPhone ? ` via Google Voice (${clinicPhone})` : '';
+
+      clients.forEach(c => {
+        if (c.status === 'waiting' && c.sessionTime) {
+          const startMin = timeStringToMinutes(c.sessionTime);
+          if (startMin !== null && nowMin - startMin >= 5 && !c.lateArrivalLogged) {
+            c.lateArrivalLogged = true;
+            const minsLate = nowMin - startMin;
+            recordLogEntry(
+              toInitials(c.name),
+              'Late Arrival (Auto-SMS)',
+              'System',
+              `${minsLate} min late. Phone: ${c.phone || 'Missing'}${fromText}`
+            );
+            changed = true;
+          }
+        }
+        if (c.status === 'checked-in' && c.sessionEndTime) {
+          const endMin = timeStringToMinutes(c.sessionEndTime);
+          if (endMin !== null && nowMin - endMin >= 5 && !c.latePickupLogged) {
+            c.latePickupLogged = true;
+            const minsLate = nowMin - endMin;
+            recordLogEntry(
+              toInitials(c.name),
+              'Late Pickup (Auto-SMS)',
+              'System',
+              `${minsLate} min late pickup. Phone: ${c.phone || 'Missing'}${fromText}`
+            );
+            changed = true;
+          }
+        }
+      });
+
+      if (changed) saveState();
+    }
+
+    function openSmsDraft(clientId, type) {
+      const c = clients.find(x => x.id === clientId);
+      if (!c) return;
+      if (!c.phone) {
+        openEditClientModal(clientId);
+        showToast('Please add a parent phone number first.');
+        return;
+      }
+
+      const initials = toInitials(c.name);
+      const cleanPhone = String(c.phone).replace(/[^\d+]/g, '');
+      const msg = type === 'pickup'
+        ? `Hello from Meraki Autism Center! This is a friendly reminder that ${initials}'s scheduled pickup time (${formatTime(c.sessionEndTime)}) has passed. Please let us know your ETA.`
+        : `Hello from Meraki Autism Center! This is a friendly reminder that ${initials}'s session was scheduled to start at ${formatTime(c.sessionTime)}. Please let us know if you are on your way.`;
+
+      const fullCopy = `${msg}`;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = fullCopy;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(`Message copied for ${c.phone}! Opening text draft...`);
+      } catch (e) {
+        showToast('Opening text draft...');
+      }
+
+      recordLogEntry(initials, type === 'pickup' ? 'SMS Draft (Pickup)' : 'SMS Draft (Arrival)', currentStaffName, `To ${c.phone}${clinicPhone ? ' from GV ' + clinicPhone : ''}`);
+      // Use standard sms: link to pre-fill number & message on supported devices
+      const smsUrl = `sms:${encodeURIComponent(cleanPhone)}?&body=${encodeURIComponent(msg)}`;
+      window.location.href = smsUrl;
+    }
+
+    // --- Render Dashboard ---
+    function renderTechDashboard() {
+      const isAdmin = currentRole === 'admin';
+      const nowMin = currentMinutesOfDay();
+      let countIn = 0;
+      let countWaiting = 0;
+      let countLate = 0;
+
+      const tbody = document.getElementById('clientTableBody');
+      if (clients.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${isAdmin ? 9 : 8}" class="px-4 py-8 text-center text-[#7a5c47]">No clients added yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = clients.map(c => {
+          const initials = escapeHtml(toInitials(c.name));
+          const startMin = timeStringToMinutes(c.sessionTime);
+          const endMin = timeStringToMinutes(c.sessionEndTime);
+          const isLateArrival = c.status === 'waiting' && startMin !== null && (nowMin - startMin >= 1);
+          const isLatePickup = c.status === 'checked-in' && endMin !== null && (nowMin - endMin >= 1);
+          const minsLateArr = isLateArrival ? nowMin - startMin : 0;
+          const minsLatePick = isLatePickup ? nowMin - endMin : 0;
+
+          if (c.status === 'checked-in') countIn++;
+          if (c.status === 'waiting') countWaiting++;
+          if (isLateArrival || isLatePickup) countLate++;
+
+          let statusBadge = '';
+          if (c.status === 'checked-in') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Checked In</span>`;
+            if (isLatePickup) {
+              statusBadge += ` <span class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800">Late Pickup (${minsLatePick}m)</span>`;
+            }
+          } else if (c.status === 'checked-out') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-200 text-stone-700">Signed Out</span>`;
+          } else {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Waiting</span>`;
+            if (isLateArrival) {
+              statusBadge += ` <span class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-800">Late (${minsLateArr}m)</span>`;
+            }
+          }
+
+          let actionsHtml = '';
+          if (c.status === 'checked-in' && !c.acknowledged) {
+            actionsHtml += `<button onclick="acknowledgeArrival('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold mr-1">Ack</button>`;
+          }
+          if (isAdmin) {
+            if (isLatePickup) {
+              actionsHtml += c.phone
+                ? `<button onclick="openSmsDraft('${escapeHtml(c.id)}','pickup')" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold mr-1">Text Pickup</button>`
+                : `<button onclick="openEditClientModal('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold mr-1">Add Phone</button>`;
+            }
+            if (c.status === 'checked-in') {
+              actionsHtml += `<button onclick="manualSignOut('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold mr-1">Sign Out</button>`;
+            }
+            actionsHtml += `<button onclick="openEditClientModal('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg bg-[#efe5d8] hover:bg-[#e4d5c1] text-[#3d2c1e] text-xs font-semibold mr-1">Edit</button>`;
+            const delLabel = pendingDeleteClientId === c.id ? 'Confirm?' : 'Delete';
+            const delStyle = pendingDeleteClientId === c.id ? 'bg-red-700 text-white' : 'bg-red-50 hover:bg-red-100 text-red-700';
+            actionsHtml += `<button onclick="deleteClient('${escapeHtml(c.id)}')" class="px-2.5 py-1 rounded-lg ${delStyle} text-xs font-semibold">${delLabel}</button>`;
+          }
+
+          const rowBg = (isLateArrival || isLatePickup) ? 'bg-red-50/70' : '';
+          const timeDisplay = c.status === 'checked-in' ? (c.checkInTime || '—') : (c.status === 'checked-out' ? (c.checkOutTime || '—') : '—');
+          const sessionDisplay = (c.sessionTime || c.sessionEndTime) ? `${formatTime(c.sessionTime)} - ${formatTime(c.sessionEndTime)}` : '—';
+
+          return `
+            <tr class="${rowBg}">
+              <td class="px-4 py-3 font-bold text-[#3d2c1e]">
+                ${initials}
+                ${c.materialsNote ? `<span title="${escapeHtml(c.materialsNote)}" class="ml-1 text-amber-600 text-xs">⚠️</span>` : ''}
+              </td>
+              <td class="px-4 py-3 text-xs text-[#5c4033] whitespace-nowrap">${escapeHtml(sessionDisplay)}</td>
+              <td class="px-4 py-3 text-xs text-[#5c4033]">${escapeHtml(c.tech || '—')}</td>
+              <td class="px-4 py-3 whitespace-nowrap">${statusBadge}</td>
+              <td class="px-4 py-3 text-xs text-[#5c4033] whitespace-nowrap">${escapeHtml(timeDisplay)}</td>
+              <td class="px-4 py-3 text-xs text-[#5c4033]">${escapeHtml(c.guardian || '—')}</td>
+              <td class="px-4 py-3 text-xs text-[#5c4033] max-w-[200px]">
+                ${c.note ? `<div class="bg-[#efe5d8] text-[#3d2c1e] px-2.5 py-1.5 rounded-lg font-medium">${escapeHtml(c.note)}</div>` : '<span class="text-[#9c8270]">—</span>'}
+              </td>
+              ${isAdmin ? `<td class="px-4 py-3 text-xs font-mono text-[#5c4033]">${escapeHtml(c.pin)}</td>` : ''}
+              <td class="px-4 py-3 text-right whitespace-nowrap">${actionsHtml || '<span class="text-xs text-[#9c8270]">—</span>'}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('statTotal').textContent = clients.length;
+      document.getElementById('statIn').textContent = countIn;
+      document.getElementById('statWaiting').textContent = countWaiting;
+      document.getElementById('statLate').textContent = countLate;
+    }
+
+    function acknowledgeArrival(clientId) {
+      const c = clients.find(x => x.id === clientId);
+      if (!c) return;
+      c.acknowledged = true;
+      saveState();
+      renderTechDashboard();
+      showToast(`Arrival acknowledged for ${toInitials(c.name)}.`);
+    }
+
+    function manualSignOut(clientId) {
+      if (currentRole !== 'admin') {
+        showToast('Only Admins or Parents can sign out a client.');
+        return;
+      }
+      const c = clients.find(x => x.id === clientId);
+      if (!c) return;
+      c.status = 'checked-out';
+      c.checkOutTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      recordLogEntry(toInitials(c.name), 'Sign Out (Admin)', currentStaffName, 'Manual sign out');
+      saveState();
+      renderTechDashboard();
+      showToast(`${toInitials(c.name)} signed out by Admin.`);
+    }
+
+    // --- Admin Client CRUD ---
+    function openAddClientModal() {
+      document.getElementById('clientModalTitle').textContent = 'Add Client';
+      document.getElementById('editClientId').value = '';
+      document.getElementById('clientNameInput').value = '';
+      document.getElementById('clientPinInput').value = '';
+      document.getElementById('clientTechInput').value = '';
+      document.getElementById('clientPhoneInput').value = '';
+      document.getElementById('clientStartInput').value = '09:00';
+      document.getElementById('clientEndInput').value = '12:00';
+      document.getElementById('clientGuardiansInput').value = '';
+      document.getElementById('clientMaterialsInput').value = '';
+      openModal('clientModal');
+    }
+
+    function openEditClientModal(clientId) {
+      const c = clients.find(x => x.id === clientId);
+      if (!c) return;
+      document.getElementById('clientModalTitle').textContent = 'Edit Client';
+      document.getElementById('editClientId').value = c.id;
+      document.getElementById('clientNameInput').value = c.name;
+      document.getElementById('clientPinInput').value = c.pin;
+      document.getElementById('clientTechInput').value = c.tech || '';
+      document.getElementById('clientPhoneInput').value = c.phone || '';
+      document.getElementById('clientStartInput').value = c.sessionTime || '';
+      document.getElementById('clientEndInput').value = c.sessionEndTime || '';
+      document.getElementById('clientGuardiansInput').value = Array.isArray(c.guardians) ? c.guardians.join(', ') : '';
+      document.getElementById('clientMaterialsInput').value = c.materialsNote || '';
+      openModal('clientModal');
+    }
+
+    function saveClient() {
+      const id = document.getElementById('editClientId').value;
+      const name = document.getElementById('clientNameInput').value.trim();
+      const pin = document.getElementById('clientPinInput').value.trim();
+      const tech = document.getElementById('clientTechInput').value.trim();
+      const phone = document.getElementById('clientPhoneInput').value.trim();
+      const sessionTime = document.getElementById('clientStartInput').value;
+      const sessionEndTime = document.getElementById('clientEndInput').value;
+      const guardiansRaw = document.getElementById('clientGuardiansInput').value;
+      const materialsNote = document.getElementById('clientMaterialsInput').value.trim();
+
+      if (!name) {
+        showToast('Please enter a client name.');
+        return;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('Family PIN must be exactly 4 digits.');
+        return;
+      }
+
+      const guardians = guardiansRaw.split(',').map(s => s.trim()).filter(Boolean);
+
+      if (id) {
+        const c = clients.find(x => x.id === id);
+        if (!c) return;
+        const timesChanged = c.sessionTime !== sessionTime || c.sessionEndTime !== sessionEndTime;
+        c.name = name;
+        c.pin = pin;
+        c.tech = tech;
+        c.phone = phone;
+        c.sessionTime = sessionTime;
+        c.sessionEndTime = sessionEndTime;
+        c.guardians = guardians.length > 0 ? guardians : ['Authorized Guardian'];
+        c.materialsNote = materialsNote;
+        if (timesChanged) {
+          c.lateArrivalLogged = false;
+          c.latePickupLogged = false;
+        }
+        recordLogEntry(toInitials(name), 'Client Updated', currentStaffName, `Session: ${formatTime(sessionTime)}-${formatTime(sessionEndTime)}`);
+        showToast(`Updated ${toInitials(name)}.`);
+      } else {
+        const newClient = {
+          id: 'c_' + Date.now(),
+          name,
+          pin,
+          tech,
+          phone,
+          sessionTime,
+          sessionEndTime,
+          guardians: guardians.length > 0 ? guardians : ['Authorized Guardian'],
+          materialsNote,
+          status: 'waiting',
+          checkInTime: null,
+          checkOutTime: null,
+          guardian: '',
+          note: '',
+          acknowledged: false,
+          lateArrivalLogged: false,
+          latePickupLogged: false
+        };
+        clients.push(newClient);
+        recordLogEntry(toInitials(name), 'Client Added', currentStaffName, `Session: ${formatTime(sessionTime)}-${formatTime(sessionEndTime)}`);
+        showToast(`Added ${toInitials(name)}.`);
+      }
+
+      saveState();
+      closeModal('clientModal');
+      checkLateClients();
+      renderTechDashboard();
+    }
+
+    function deleteClient(clientId) {
+      if (pendingDeleteClientId !== clientId) {
+        pendingDeleteClientId = clientId;
+        renderTechDashboard();
+        clearTimeout(window.__delTimer);
+        window.__delTimer = setTimeout(() => {
+          pendingDeleteClientId = null;
+          if (currentRole) renderTechDashboard();
+        }, 4000);
+        return;
+      }
+      const c = clients.find(x => x.id === clientId);
+      if (c) {
+        recordLogEntry(toInitials(c.name), 'Client Removed', currentStaffName, 'Deleted from roster');
+      }
+      clients = clients.filter(x => x.id !== clientId);
+      pendingDeleteClientId = null;
+      saveState();
+      renderTechDashboard();
+      showToast('Client removed.');
+    }
+
+    function resetDay() {
+      clients.forEach(c => {
+        c.status = 'waiting';
+        c.checkInTime = null;
+        c.checkOutTime = null;
+        c.guardian = '';
+        c.note = '';
+        c.acknowledged = false;
+        c.lateArrivalLogged = false;
+        c.latePickupLogged = false;
+      });
+      recordLogEntry('ALL', 'Day Reset', currentStaffName, 'Statuses cleared for new day');
+      saveState();
+      renderTechDashboard();
+      showToast('All clients reset for a new day.');
+    }
+
+    // --- Admin Staff & Settings ---
+    function openStaffModal() {
+      document.getElementById('clinicPhoneInput').value = clinicPhone;
+      renderStaffList();
+      openModal('staffModal');
+    }
+
+    function saveClinicPhone() {
+      clinicPhone = document.getElementById('clinicPhoneInput').value.trim();
+      saveState();
+      showToast(clinicPhone ? 'Google Voice number saved!' : 'Google Voice number cleared.');
+    }
+
+    function renderStaffList() {
+      const list = document.getElementById('staffList');
+      list.innerHTML = staff.map(s => `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-[#e0d2c0] bg-white">
+          <div>
+            <p class="text-sm font-semibold text-[#3d2c1e]">${escapeHtml(s.name)}</p>
+            <p class="text-xs font-mono text-[#7a5c47]">PIN: ${escapeHtml(s.pin)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select onchange="updateStaffRole('${escapeHtml(s.id)}', this.value)" class="px-2 py-1 rounded-lg border border-[#d6c5b1] text-xs bg-[#fdf8f3]">
+              <option value="tech" ${s.role === 'tech' ? 'selected' : ''}>Tech</option>
+              <option value="admin" ${s.role === 'admin' ? 'selected' : ''}>Admin</option>
+            </select>
+            <button onclick="removeStaff('${escapeHtml(s.id)}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">Remove</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addStaffMember() {
+      const name = document.getElementById('newStaffName').value.trim();
+      const pin = document.getElementById('newStaffPin').value.trim();
+      const role = document.getElementById('newStaffRole').value;
+      if (!name) {
+        showToast('Enter a staff name.');
+        return;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('Staff PIN must be 4 digits.');
+        return;
+      }
+      if (staff.some(s => s.pin === pin)) {
+        showToast('That staff PIN is already in use.');
+        return;
+      }
+      staff.push({ id: 's_' + Date.now(), name, pin, role });
+      document.getElementById('newStaffName').value = '';
+      document.getElementById('newStaffPin').value = '';
+      saveState();
+      renderStaffList();
+      showToast(`Added ${name} (${role}).`);
+    }
+
+    function updateStaffRole(id, role) {
+      const target = staff.find(s => s.id === id);
+      if (!target) return;
+      if (target.role === 'admin' && role === 'tech') {
+        const adminCount = staff.filter(s => s.role === 'admin').length;
+        if (adminCount <= 1) {
+          showToast('You must keep at least one Admin account.');
+          renderStaffList();
+          return;
+        }
+      }
+      target.role = role;
+      saveState();
+      showToast(`Updated ${target.name} to ${role}.`);
+    }
+
+    function removeStaff(id) {
+      const target = staff.find(s => s.id === id);
+      if (!target) return;
+      if (target.role === 'admin' && staff.filter(s => s.role === 'admin').length <= 1) {
+        showToast('Cannot remove the last Admin account.');
+        return;
+      }
+      staff = staff.filter(s => s.id !== id);
+      saveState();
+      renderStaffList();
+      showToast(`Removed ${target.name}.`);
+    }
+
+    // --- Attendance Log Modal & CSV ---
+    function openLogModal() {
+      const body = document.getElementById('logTableBody');
+      if (attendanceLog.length === 0) {
+        body.innerHTML = `<tr><td colspan="5" class="px-4 py-6 text-center text-[#7a5c47]">No entries recorded yet.</td></tr>`;
+      } else {
+        body.innerHTML = attendanceLog.map(l => `
+          <tr>
+            <td class="px-3 py-2 whitespace-nowrap text-[#5c4033]">${escapeHtml(l.timestamp)}</td>
+            <td class="px-3 py-2 font-bold text-[#3d2c1e]">${escapeHtml(l.client)}</td>
+            <td class="px-3 py-2 font-medium text-[#5c4033]">${escapeHtml(l.event)}</td>
+            <td class="px-3 py-2 text-[#5c4033]">${escapeHtml(l.by)}</td>
+            <td class="px-3 py-2 text-[#7a5c47]">${escapeHtml(l.details)}</td>
+          </tr>
+        `).join('');
+      }
+      openModal('logModal');
+    }
+
+    function csvCell(val) {
+      const s = String(val ?? '').replace(/"/g, '""');
+      const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+      return `"${safe}"`;
+    }
+
+    function downloadCSV(filename, rows) {
+      const content = rows.map(r => r.map(csvCell).join(',')).join('\n');
+      const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSV() {
+      const rows = [['Client Initials', 'Tech', 'Session Start', 'Pickup Time', 'Status', 'Check In', 'Check Out', 'Guardian', 'Phone', 'Note']];
+      clients.forEach(c => {
+        rows.push([
+          toInitials(c.name),
+          c.tech || '',
+          formatTime(c.sessionTime),
+          formatTime(c.sessionEndTime),
+          c.status,
+          c.checkInTime || '',
+          c.checkOutTime || '',
+          c.guardian || '',
+          c.phone || '',
+          c.note || ''
+        ]);
+      });
+      downloadCSV(`meraki_roster_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      showToast('Roster CSV exported.');
+    }
+
+    function exportLogCSV() {
+      const rows = [['Date & Time', 'Client', 'Event', 'Guardian / By', 'Details']];
+      attendanceLog.forEach(l => {
+        rows.push([l.timestamp, l.client, l.event, l.by, l.details]);
+      });
+      downloadCSV(`meraki_attendance_log_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+      showToast('Attendance Log CSV exported.');
+    }
+
+    // --- Boot ---
+    window.addEventListener('DOMContentLoaded', () => {
+      updateChimeUI();
+      const staffPinInput = document.getElementById('staffPinInput');
+      if (staffPinInput) {
+        staffPinInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') verifyStaffPin();
+        });
+      }
+      checkLateClients();
+      setInterval(() => {
+        checkLateClients();
+        if (currentRole) renderTechDashboard();
+      }, 60000);
+    });
+  </script>
+</body>
+</html>
